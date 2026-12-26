@@ -1,5 +1,4 @@
-# version: 1.0.5
-תיקון קומפילציה: isUserNoForwards בלי unreachable code
+# version: 1.0.6
+תיקון קומפילציה: forwardFromMyName נשאר effectively final
 מצב רפאים מלא
 העברה מקבוצות וערוצים מוגנים בלי הורדה מלאה
-תיקון מסך עדכון (ScrollView)

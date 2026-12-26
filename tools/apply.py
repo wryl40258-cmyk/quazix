@@ -362,7 +362,7 @@ edit(J + 'messenger/SendMessagesHelper.java',
             return 0;
         }
         if (!forwardFromMyName && org.telegram.quazix.QuazixUnlock.mustCopyAny(messages)) {
-            forwardFromMyName = true;
+            return sendMessage(messages, peer, true, hideCaption, notify, scheduleDate, scheduleRepeatPeriod, replyToTopMsg, video_timestamp, payStars, monoForumPeerId, suggestionParams);
         }
         int sendResult = 0;
         long myId = getUserConfig().getClientUserId();
