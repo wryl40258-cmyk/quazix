@@ -199,7 +199,7 @@ async function status(full) {
   const lines = log.split('\n').map((l) => l.replace(/^\S+Z /, '')), pick = new Set();
   lines.forEach((l, i) => { if (/##\[error\]|error:|What went wrong|FAILED|^e: |OutOfMemory|No space left/.test(l)) for (let k = i; k < i + 4; k++) pick.add(k); });
   say('--- להעתיק מכאן ולשלוח ל-Claude ---');
-  say([...pick].slice(0, 70).map((i) => lines[i]).filter(Boolean).join('\n') || lines.slice(-40).join('\n'));
+  say([...new Set([...pick].map((i) => (lines[i] || '').trimEnd()))].filter((l) => l && !/::error::|^\d+[:-]/.test(l)).slice(0, 70).join('\n') || lines.slice(-40).join('\n'));
 }
 
 const cmd = process.argv[2] || 'publish';

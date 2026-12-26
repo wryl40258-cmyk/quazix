@@ -85,11 +85,17 @@ jobs:
           key: build-${{ github.run_id }}
           restore-keys: build-
 
-      - name: Build
+      - name: Quick check of the code and images
         working-directory: src
         run: |
           set -o pipefail
           echo "sdk.dir=$ANDROID_HOME" > local.properties
+          bash gradlew --no-daemon --console=plain :TMessagesProj_App:compileAfatReleaseJavaWithJavac :TMessagesProj_App:processAfatReleaseResources --continue --stacktrace 2>&1 | tee ../build.log
+
+      - name: Build
+        working-directory: src
+        run: |
+          set -o pipefail
           bash gradlew --no-daemon --console=plain :TMessagesProj_App:assembleAfatRelease --stacktrace 2>&1 | tee ../build.log
 
       - name: Short summary of the failure

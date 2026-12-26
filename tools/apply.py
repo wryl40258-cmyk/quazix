@@ -252,6 +252,11 @@ s = read('TMessagesProj_App/build.gradle')
 s, n = re.subn(r'abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"', 'abiFilters "armeabi-v7a", "arm64-v8a"', s)
 if n != 2:
     die('TMessagesProj_App/build.gradle: abiFilters changed')
+# the update screen needs the two libraries that the official self-updating builds declare too
+dep = "    implementation project(':TMessagesProj')\n"
+if s.count(dep) != 1:
+    die('TMessagesProj_App/build.gradle: the dependencies changed')
+s = s.replace(dep, dep + "    implementation 'androidx.fragment:fragment:1.8.9'\n    implementation 'androidx.core:core:1.16.0'\n")
 write('TMessagesProj_App/build.gradle', s.replace("ndk.debugSymbolLevel = 'FULL'", "ndk.debugSymbolLevel = 'NONE'"))
 edit('TMessagesProj/build.gradle', ('    defaultConfig {\n        minSdk 23\n', '    defaultConfig {\n        minSdk 23\n\n        ndk {\n            abiFilters "armeabi-v7a", "arm64-v8a"\n        }\n'))
 

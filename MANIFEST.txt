@@ -1,4 +1,4 @@
-4611 .github/workflows/android.yml
+4930 .github/workflows/android.yml
 18092 LICENSE
 1396 README.md
 41 UPSTREAM
@@ -6,7 +6,7 @@
 7567 art/make_art.py
 3332 art/mark.c
 694 art/wordmark.svg
-13587 deploy/publish.mjs
+13653 deploy/publish.mjs
 246 deploy/publish.sh
 4448 deploy/seal.mjs
 302 notes.txt
@@ -145,5 +145,5 @@
 4414 overlay/TMessagesProj/src/main/res/mipmap-xxxhdpi/quazix_mono.webp
 2904 overlay/TMessagesProj_App/src/main/java/org/telegram/messenger/ApplicationLoaderImpl.java
 14384 overlay/TMessagesProj_App/src/main/java/org/telegram/quazix/QuazixUpdateSheet.java
-15041 tools/apply.py
+15413 tools/apply.py
 1882 tools/release.py
