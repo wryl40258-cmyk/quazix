@@ -1,4 +1,5 @@
 # version: 1.0.6
+תיקון שליחה מערוצים/קבוצות מוגנים: re-send דרך processForwardFromMyName במקום forward עם drop_author
 תיקון קומפילציה: forwardFromMyName נשאר effectively final
 מצב רפאים מלא
 העברה מקבוצות וערוצים מוגנים בלי הורדה מלאה
