@@ -22,7 +22,7 @@ import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import androidx.core.widget.NestedScrollView;
+import android.widget.ScrollView;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
@@ -124,7 +124,7 @@ public class QuazixUpdateSheet extends BottomSheet implements NotificationCenter
         });
         root.addView(secondButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 0f, 4f, 0f, 0f));
 
-        NestedScrollView scroll = new NestedScrollView(context);
+        ScrollView scroll = new ScrollView(context);
         scroll.setVerticalScrollBarEnabled(false);
         scroll.addView(root, LayoutHelper.createScroll(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP));
         setCustomView(scroll);

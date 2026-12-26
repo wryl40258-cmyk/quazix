@@ -9,9 +9,11 @@
 13653 deploy/publish.mjs
 246 deploy/publish.sh
 4448 deploy/seal.mjs
-302 notes.txt
+257 notes.txt
 1798 overlay/TMessagesProj/src/main/java/org/telegram/quazix/Quazix.java
+5453 overlay/TMessagesProj/src/main/java/org/telegram/quazix/QuazixGhost.java
 3451 overlay/TMessagesProj/src/main/java/org/telegram/quazix/QuazixStrings.java
+1605 overlay/TMessagesProj/src/main/java/org/telegram/quazix/QuazixUnlock.java
 2665 overlay/TMessagesProj/src/main/java/org/telegram/ui/LauncherIconController.java
 1868 overlay/TMessagesProj/src/main/res/drawable-hdpi/ic_launcher_dr.webp
 40 overlay/TMessagesProj/src/main/res/drawable-hdpi/intro_tg_plane.webp
@@ -144,6 +146,6 @@
 7006 overlay/TMessagesProj/src/main/res/mipmap-xxxhdpi/quazix_fg_pink.webp
 4414 overlay/TMessagesProj/src/main/res/mipmap-xxxhdpi/quazix_mono.webp
 2904 overlay/TMessagesProj_App/src/main/java/org/telegram/messenger/ApplicationLoaderImpl.java
-14384 overlay/TMessagesProj_App/src/main/java/org/telegram/quazix/QuazixUpdateSheet.java
-15413 tools/apply.py
+14360 overlay/TMessagesProj_App/src/main/java/org/telegram/quazix/QuazixUpdateSheet.java
+21399 tools/apply.py
 1882 tools/release.py

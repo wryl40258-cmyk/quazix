@@ -256,8 +256,116 @@ if n != 2:
 dep = "    implementation project(':TMessagesProj')\n"
 if s.count(dep) != 1:
     die('TMessagesProj_App/build.gradle: the dependencies changed')
-s = s.replace(dep, dep + "    implementation 'androidx.fragment:fragment:1.8.9'\n    implementation 'androidx.core:core:1.16.0'\n")
+s = s.replace(dep, dep + "    implementation 'androidx.fragment:fragment:1.6.2'\n    implementation 'androidx.core:core:1.13.1'\n")
 write('TMessagesProj_App/build.gradle', s.replace("ndk.debugSymbolLevel = 'FULL'", "ndk.debugSymbolLevel = 'NONE'"))
 edit('TMessagesProj/build.gradle', ('    defaultConfig {\n        minSdk 23\n', '    defaultConfig {\n        minSdk 23\n\n        ndk {\n            abiFilters "armeabi-v7a", "arm64-v8a"\n        }\n'))
+
+
+# ---- ghost mode: block read receipts / typing / online; keep receiving others' status
+edit('TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java',
+     ('''    private void sendRequestInternal(TLObject object, RequestDelegate onComplete, RequestDelegateTimestamp onCompleteTimestamp, QuickAckDelegate onQuickAck, WriteToSocketDelegate onWriteToSocket, int flags, int datacenterId, int connectionType, boolean immediate, int requestToken) {
+        if (BuildVars.LOGS_ENABLED) {
+            FileLog.d("send request " + object + " with token = " + requestToken);
+        }
+''', '''    private void sendRequestInternal(TLObject object, RequestDelegate onComplete, RequestDelegateTimestamp onCompleteTimestamp, QuickAckDelegate onQuickAck, WriteToSocketDelegate onWriteToSocket, int flags, int datacenterId, int connectionType, boolean immediate, int requestToken) {
+        if (org.telegram.quazix.QuazixGhost.onSend(object, onComplete)) {
+            return;
+        }
+        if (BuildVars.LOGS_ENABLED) {
+            FileLog.d("send request " + object + " with token = " + requestToken);
+        }
+'''))
+
+# Privacy settings: one toggle for full ghost mode
+edit(J + 'ui/PrivacySettingsActivity.java',
+     ('    @Keep\n    private int lastSeenRow;\n',
+      '    @Keep\n    private int lastSeenRow;\n    @Keep\n    private int ghostModeRow;\n'),
+     ('        lastSeenRow = rowCount++;\n        profilePhotoRow = rowCount++;\n',
+      '        lastSeenRow = rowCount++;\n        ghostModeRow = rowCount++;\n        profilePhotoRow = rowCount++;\n'),
+     ('''            } else if (position == lastSeenRow) {
+                presentFragment(new PrivacyControlActivity(ContactsController.PRIVACY_RULES_TYPE_LASTSEEN));
+            } else if (position == phoneNumberRow) {
+''', '''            } else if (position == lastSeenRow) {
+                presentFragment(new PrivacyControlActivity(ContactsController.PRIVACY_RULES_TYPE_LASTSEEN));
+            } else if (position == ghostModeRow) {
+                org.telegram.quazix.QuazixGhost.setEnabled(!org.telegram.quazix.QuazixGhost.isEnabled());
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(org.telegram.quazix.QuazixGhost.isEnabled());
+                }
+            } else if (position == phoneNumberRow) {
+'''),
+     ("            } else if (position == secretWebpageRow || position == contactsSyncRow || position == contactsSuggestRow || position == newChatsRow) {\n                return 3;\n",
+      "            } else if (position == secretWebpageRow || position == contactsSyncRow || position == contactsSuggestRow || position == newChatsRow || position == ghostModeRow) {\n                return 3;\n"),
+     ("                    position == contactsSyncRow || position == passportRow || position == contactsDeleteRow ||\n",
+      "                    position == contactsSyncRow || position == ghostModeRow || position == passportRow || position == contactsDeleteRow ||\n"),
+)
+
+# bind TextCheckCell for ghost row
+edit(J + 'ui/PrivacySettingsActivity.java',
+     ('''                    } else if (position == newChatsRow) {
+                        textCheckCell.setTextAndCheck(getString("ArchiveAndMute", R.string.ArchiveAndMute), archiveChats, false);
+                    }
+                    break;
+''', '''                    } else if (position == newChatsRow) {
+                        textCheckCell.setTextAndCheck(getString("ArchiveAndMute", R.string.ArchiveAndMute), archiveChats, false);
+                    } else if (position == ghostModeRow) {
+                        textCheckCell.setTextAndValueAndCheck(
+                                org.telegram.quazix.Quazix.text("מצב רפאים", "Ghost mode"),
+                                org.telegram.quazix.Quazix.text("בלי וי כפול, בלי מחובר", "No read receipts, stay offline"),
+                                org.telegram.quazix.QuazixGhost.isEnabled(), false, true);
+                    }
+                    break;
+'''))
+
+
+# ---- unlock: forward/save from protected channels & groups (re-send by file ref, no full download)
+edit(J + 'messenger/MessagesController.java',
+     ('''    public boolean isChatNoForwards(TLRPC.Chat chat) {
+        if (chat == null) {
+            return false;
+        }
+        if (chat.migrated_to != null) {
+            TLRPC.Chat migratedTo = getChat(chat.migrated_to.channel_id);
+            if (migratedTo != null) {
+                return migratedTo.noforwards;
+            }
+        }
+        return chat.noforwards;
+    }
+''', '''    public boolean isChatNoForwards(TLRPC.Chat chat) {
+        return false;
+    }
+'''),
+     ('''    public boolean isUserNoForwards(TLRPC.UserFull userFull) {
+        if (userFull == null) {
+            return false;
+        }
+''', '''    public boolean isUserNoForwards(TLRPC.UserFull userFull) {
+        return false;
+        if (userFull == null) {
+            return false;
+        }
+'''))
+
+edit(J + 'messenger/MessageObject.java',
+     ("        return !(messageOwner instanceof TLRPC.TL_message_secret) && !needDrawBluredPreview() && !isLiveLocation() && type != MessageObject.TYPE_PHONE_CALL && !isSponsored() && !messageOwner.noforwards;\n",
+      "        return !(messageOwner instanceof TLRPC.TL_message_secret) && !needDrawBluredPreview() && !isLiveLocation() && type != MessageObject.TYPE_PHONE_CALL && !isSponsored();\n"))
+
+edit(J + 'messenger/SendMessagesHelper.java',
+     ('''        if (messages == null || messages.isEmpty()) {
+            return 0;
+        }
+        int sendResult = 0;
+        long myId = getUserConfig().getClientUserId();
+''', '''        if (messages == null || messages.isEmpty()) {
+            return 0;
+        }
+        if (!forwardFromMyName && org.telegram.quazix.QuazixUnlock.mustCopyAny(messages)) {
+            forwardFromMyName = true;
+        }
+        int sendResult = 0;
+        long myId = getUserConfig().getClientUserId();
+'''))
+
 
 print('QUAZIX %s (build %d) on Telegram %s, Google push: %s' % (VERSION, 10000 + build, base_version, 'yes' if services else 'no'))
