@@ -340,11 +340,12 @@ edit(J + 'messenger/MessagesController.java',
         if (userFull == null) {
             return false;
         }
+
+        return userFull.noforwards_peer_enabled || userFull.noforwards_my_enabled;
+    }
 ''', '''    public boolean isUserNoForwards(TLRPC.UserFull userFull) {
         return false;
-        if (userFull == null) {
-            return false;
-        }
+    }
 '''))
 
 edit(J + 'messenger/MessageObject.java',

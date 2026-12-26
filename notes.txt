@@ -1,4 +1,5 @@
-# version: 1.0.4
-תיקון בנייה: מסך עדכון בלי NestedScrollView (ScrollView)
-מצב רפאים מלא (וי אחד, בלי מחובר, רואים אחרים)
+# version: 1.0.5
+תיקון קומפילציה: isUserNoForwards בלי unreachable code
+מצב רפאים מלא
 העברה מקבוצות וערוצים מוגנים בלי הורדה מלאה
+תיקון מסך עדכון (ScrollView)
