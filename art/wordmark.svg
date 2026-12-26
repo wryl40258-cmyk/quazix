@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-12 -14 1010 160" width="2020" height="320"><defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="980" y2="60"><stop offset="0" stop-color="#fffaf0"/><stop offset=".45" stop-color="#ffd98a"/><stop offset="1" stop-color="#ff7a2b"/></linearGradient></defs>
+<g fill="none" stroke="url(#g)" stroke-width="17" stroke-linejoin="miter" stroke-miterlimit="8">
+<circle cx="66" cy="60" r="55"/><path d="M62 62 L128 122"/>
+<path d="M190 0 V62 A48 53 0 0 0 286 62 V0"/>
+<path d="M340 120 L396 10 L452 120"/>
+<path d="M506 8.500 H598 L510 111.500 H606"/>
+<path d="M664 0 V120"/>
+<path d="M722 0 L822 120 M822 0 L722 120"/>
+</g></svg>

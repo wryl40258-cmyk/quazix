@@ -1,0 +1,123 @@
+name: QUAZIX Android
+on:
+  push:
+    branches: [main, master]
+    paths-ignore: ['README.md', 'deploy/**', 'art/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: android
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      CCACHE_DIR: /home/runner/.ccache
+      CCACHE_MAXSIZE: 3G
+      CCACHE_COMPILERCHECK: content
+      CCACHE_SLOPPINESS: time_macros,include_file_mtime,include_file_ctime
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check that the secrets exist
+        env:
+          APP_ID: ${{ secrets.APP_ID }}
+          APP_HASH: ${{ secrets.APP_HASH }}
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          for n in APP_ID APP_HASH KEYSTORE_B64 KEYSTORE_PASSWORD; do
+            if [ -z "${!n}" ]; then echo "::error::The secret $n is missing (Settings > Secrets and variables > Actions)"; bad=1; fi
+          done
+          [ -z "$bad" ]
+
+      - name: Make room on the disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift || true
+          sudo docker image prune -af > /dev/null 2>&1 || true
+          sudo apt-get update -qq && sudo apt-get install -y -qq ccache > /dev/null
+          df -h / | tail -1; nproc; free -g | sed -n 2,3p
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Android SDK and NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1" > /dev/null
+
+      - name: Download the official Telegram source
+        run: |
+          mkdir src && cd src && git init -q && git remote add origin https://github.com/DrKLO/Telegram.git
+          again() { for i in 1 2 3 4; do "$@" && return 0; echo "attempt $i failed"; sleep $((i * 20)); done; return 1; }
+          again git fetch -q --depth 1 origin "$(cat ../UPSTREAM)"
+          git checkout -q FETCH_HEAD
+          again git submodule update --init --recursive --depth 1 --jobs 4 --quiet
+          du -sh . ; df -h / | tail -1
+
+      - name: Turn it into QUAZIX
+        env:
+          APP_ID: ${{ secrets.APP_ID }}
+          APP_HASH: ${{ secrets.APP_HASH }}
+          GOOGLE_SERVICES_B64: ${{ secrets.GOOGLE_SERVICES_B64 }}
+          MAPS_KEY: ${{ secrets.MAPS_KEY }}
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEYSTORE_ALIAS: quazix
+          BUILD_NUMBER: ${{ github.run_number }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 tools/apply.py src
+          printf '%s' "$KEYSTORE_B64" | base64 -d > src/TMessagesProj/config/release.keystore
+
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            /home/runner/.ccache
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: build-${{ github.run_id }}
+          restore-keys: build-
+
+      - name: Build
+        working-directory: src
+        run: |
+          set -o pipefail
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          bash gradlew --no-daemon --console=plain :TMessagesProj_App:assembleAfatRelease --stacktrace 2>&1 | tee ../build.log
+
+      - name: Short summary of the failure
+        if: failure()
+        run: |
+          [ -f build.log ] || exit 0
+          grep -nE 'error:|FAILED|What went wrong|^e: |AAPT|OutOfMemory|No space left' -A4 build.log | head -120 | tee summary.txt
+          { echo '```'; cat summary.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the compiler cache
+        if: always()
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            /home/runner/.ccache
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: build-${{ github.run_id }}
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
+
+      - name: Check the APK and publish it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.run_number }}
+        run: python3 tools/release.py src/TMessagesProj_App/build/outputs/apk/afat/release/app.apk
