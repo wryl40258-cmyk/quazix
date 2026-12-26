@@ -25,9 +25,20 @@ public class QuazixUnlock {
         try {
             long did = msg.getDialogId();
             if (did < 0) {
-                TLRPC.Chat chat = org.telegram.messenger.MessagesController.getInstance(msg.currentAccount).getChat(-did);
-                if (chat != null && chat.noforwards) {
-                    return true;
+                long chatId = -did;
+                TLRPC.Chat chat = org.telegram.messenger.MessagesController.getInstance(msg.currentAccount).getChat(chatId);
+                if (chat != null) {
+                    if (chat.noforwards) {
+                        return true;
+                    }
+                } else {
+                    // Chat not in cache. Prefer copy over a server-rejected forward
+                    // (CHAT_FORWARDS_RESTRICTED) that leaves a failed message with "!".
+                    // For non-protected chats this only drops attribution, which is safe.
+                    if (msg.messageOwner.peer_id != null &&
+                            (msg.messageOwner.peer_id.channel_id != 0 || msg.messageOwner.peer_id.chat_id != 0)) {
+                        return true;
+                    }
                 }
             }
         } catch (Throwable ignore) {
