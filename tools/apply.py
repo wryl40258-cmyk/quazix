@@ -372,4 +372,42 @@ edit(J + 'messenger/SendMessagesHelper.java',
 '''))
 
 
+
+# ---- unlimited chat folders + 4 GB uploads (premium limits for everyone)
+edit(J + 'messenger/AppGlobalConfig.java',
+     ("""    public final ConfigInt dialogFiltersLimitDefault = ConfigInt.builder().name("dialog_filters_limit_default").storageKey("dialogFiltersLimitDefault").defaultValue(10).build(registry);
+    public final ConfigInt dialogFiltersLimitPremium = ConfigInt.builder().name("dialog_filters_limit_premium").storageKey("dialogFiltersLimitPremium").defaultValue(20).build(registry);
+""", """    public final ConfigInt dialogFiltersLimitDefault = ConfigInt.builder().name("dialog_filters_limit_default").storageKey("dialogFiltersLimitDefault").defaultValue(100).build(registry);
+    public final ConfigInt dialogFiltersLimitPremium = ConfigInt.builder().name("dialog_filters_limit_premium").storageKey("dialogFiltersLimitPremium").defaultValue(100).build(registry);
+"""),
+     ("""    public final ConfigInt dialogFiltersPinnedLimitDefault = ConfigInt.builder().name("dialog_filters_pinned_limit_default").storageKey("dialogFiltersPinnedLimitDefault").defaultValue(5).build(registry);
+    public final ConfigInt dialogFiltersPinnedLimitPremium = ConfigInt.builder().name("dialog_filters_pinned_limit_premium").storageKey("dialogFiltersPinnedLimitPremium").defaultValue(10).build(registry);
+""", """    public final ConfigInt dialogFiltersPinnedLimitDefault = ConfigInt.builder().name("dialog_filters_pinned_limit_default").storageKey("dialogFiltersPinnedLimitDefault").defaultValue(100).build(registry);
+    public final ConfigInt dialogFiltersPinnedLimitPremium = ConfigInt.builder().name("dialog_filters_pinned_limit_premium").storageKey("dialogFiltersPinnedLimitPremium").defaultValue(100).build(registry);
+"""))
+
+edit(J + 'messenger/MessagesController.java',
+     ("""        if (!getUserConfig().isPremium() && dialogFilters.size() - 1 > config.dialogFiltersLimitDefault.get()) {
+            int n = dialogFilters.size() - 1 - config.dialogFiltersLimitDefault.get();
+""", """        if (false && !getUserConfig().isPremium() && dialogFilters.size() - 1 > config.dialogFiltersLimitDefault.get()) {
+            int n = dialogFilters.size() - 1 - config.dialogFiltersLimitDefault.get();
+"""))
+
+edit(J + 'messenger/FileLoader.java',
+     ("""    public static boolean checkUploadFileSize(int currentAccount, long length) {
+        boolean premium = AccountInstance.getInstance(currentAccount).getUserConfig().isPremium();
+        if (length < DEFAULT_MAX_FILE_SIZE || (length < DEFAULT_MAX_FILE_SIZE_PREMIUM && premium)) {
+            return true;
+        }
+        return false;
+    }
+""", """    public static boolean checkUploadFileSize(int currentAccount, long length) {
+        // QUAZIX: allow up to premium size (4 GB) for everyone
+        if (length < DEFAULT_MAX_FILE_SIZE_PREMIUM) {
+            return true;
+        }
+        return false;
+    }
+"""))
+
 print('QUAZIX %s (build %d) on Telegram %s, Google push: %s' % (VERSION, 10000 + build, base_version, 'yes' if services else 'no'))
