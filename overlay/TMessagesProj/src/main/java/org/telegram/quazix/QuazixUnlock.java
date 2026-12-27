@@ -11,6 +11,11 @@ import org.telegram.tgnet.TLRPC;
  * Lets the user forward / save content from chats that set "restrict saving content".
  * Server-side forward is blocked there, so the client re-sends the same media by
  * file reference (no full re-download) via processForwardFromMyName.
+ *
+ * Always prefers the copy path for any channel or group message. That avoids the
+ * CHAT_FORWARDS_RESTRICTED error (failed message with "!") even when the local
+ * chat object is stale or missing the noforwards flag. For unrestricted chats
+ * this only drops attribution, which is intentional and safe.
  */
 public class QuazixUnlock {
 
@@ -19,27 +24,22 @@ public class QuazixUnlock {
         if (msg == null || msg.messageOwner == null) {
             return false;
         }
+        // Explicit flag on the message itself.
         if (msg.messageOwner.noforwards) {
             return true;
         }
         try {
             long did = msg.getDialogId();
+            // Any channel or group (supergroup / basic group): always re-send.
+            // Covers protected content even when chat.noforwards is not (yet) set
+            // in the local cache, and prevents the failed "!" bubble.
             if (did < 0) {
-                long chatId = -did;
-                TLRPC.Chat chat = org.telegram.messenger.MessagesController.getInstance(msg.currentAccount).getChat(chatId);
-                if (chat != null) {
-                    if (chat.noforwards) {
-                        return true;
-                    }
-                } else {
-                    // Chat not in cache. Prefer copy over a server-rejected forward
-                    // (CHAT_FORWARDS_RESTRICTED) that leaves a failed message with "!".
-                    // For non-protected chats this only drops attribution, which is safe.
-                    if (msg.messageOwner.peer_id != null &&
-                            (msg.messageOwner.peer_id.channel_id != 0 || msg.messageOwner.peer_id.chat_id != 0)) {
-                        return true;
-                    }
-                }
+                return true;
+            }
+            // Message that originated from a channel/group peer (e.g. saved or forwarded).
+            if (msg.messageOwner.peer_id != null &&
+                    (msg.messageOwner.peer_id.channel_id != 0 || msg.messageOwner.peer_id.chat_id != 0)) {
+                return true;
             }
         } catch (Throwable ignore) {
         }
