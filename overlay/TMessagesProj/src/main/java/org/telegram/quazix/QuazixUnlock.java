@@ -13,9 +13,9 @@ import org.telegram.messenger.MessageObject;
 import org.telegram.tgnet.TLRPC;
 
 /**
- * Bypasses "restrict saving content" / noforwards on channels and groups.
- * Forces re-send via processForwardFromMyName instead of server forward.
- * On failure: logs QUAZIX_FORWARD_ERROR and shows a Toast with the exact server error.
+ * Bypasses restrict-saving-content / noforwards.
+ * Always re-sends channel/group media via processForwardFromMyName.
+ * Shows Toast on intercept and on every known send failure (no adb needed).
  */
 public class QuazixUnlock {
 
@@ -36,12 +36,12 @@ public class QuazixUnlock {
             long did = msg.getDialogId();
             if (!copy && did < 0) {
                 copy = true;
-                reason = "dialogId<0 (channel/group)";
+                reason = "channel/group";
             }
             if (!copy && msg.messageOwner.peer_id != null) {
                 if (msg.messageOwner.peer_id.channel_id != 0 || msg.messageOwner.peer_id.chat_id != 0) {
                     copy = true;
-                    reason = "peer_id channel/chat";
+                    reason = "peer channel/chat";
                 }
             }
         } catch (Throwable t) {
@@ -55,8 +55,7 @@ public class QuazixUnlock {
             }
             FileLog.d("QUAZIX_FORWARD mustCopy=true id=" + msg.getId()
                     + " dialog=" + msg.getDialogId()
-                    + " reason=" + reason
-                    + " media=" + (msg.messageOwner.media != null ? msg.messageOwner.media.getClass().getSimpleName() : "null"));
+                    + " reason=" + reason);
         }
         return copy;
     }
@@ -65,50 +64,35 @@ public class QuazixUnlock {
         if (messages == null) {
             return false;
         }
+        boolean any = false;
         for (int i = 0; i < messages.size(); i++) {
             if (mustCopy(messages.get(i))) {
-                return true;
+                any = true;
             }
         }
-        return false;
+        if (any) {
+            toast("QUAZIX: מעביר כהעתקה (" + messages.size() + ")");
+        }
+        return any;
     }
 
-    /**
-     * Log a failed send/forward and show the exact error on screen (Toast),
-     * so it can be photographed without adb.
-     */
     public static void logSendError(String where, String errorText, Object msg) {
         final String err = errorText != null ? errorText : "null";
-        StringBuilder sb = new StringBuilder();
-        sb.append("QUAZIX_FORWARD_ERROR where=").append(where);
-        sb.append(" error=").append(err);
-        try {
-            if (msg instanceof MessageObject) {
-                MessageObject mo = (MessageObject) msg;
-                sb.append(" msgId=").append(mo.getId());
-                sb.append(" dialog=").append(mo.getDialogId());
-            } else if (msg instanceof TLRPC.Message) {
-                TLRPC.Message m = (TLRPC.Message) msg;
-                sb.append(" msgId=").append(m.id);
-                if (m.peer_id != null) {
-                    sb.append(" peer_channel=").append(m.peer_id.channel_id);
-                }
-            }
-        } catch (Throwable ignore) {
-        }
-        FileLog.e(sb.toString());
+        FileLog.e("QUAZIX_FORWARD_ERROR where=" + where + " error=" + err);
+        toast("QUAZIX שגיאה: " + err);
+    }
 
-        final String toastText = "QUAZIX: " + err;
+    public static void toast(final String text) {
         try {
             AndroidUtilities.runOnUIThread(() -> {
                 try {
-                    Toast.makeText(ApplicationLoader.applicationContext, toastText, Toast.LENGTH_LONG).show();
+                    Toast.makeText(ApplicationLoader.applicationContext, text, Toast.LENGTH_LONG).show();
                 } catch (Throwable t) {
-                    FileLog.e("QUAZIX_FORWARD toast failed: " + t);
+                    FileLog.e("QUAZIX toast failed: " + t);
                 }
             });
         } catch (Throwable t) {
-            FileLog.e("QUAZIX_FORWARD toast schedule failed: " + t);
+            FileLog.e("QUAZIX toast schedule failed: " + t);
         }
     }
 }

@@ -429,4 +429,24 @@ edit(J + 'messenger/FileLoader.java',
     }
 """))
 
+
+# Toast on media send failures (processForwardFromMyName path)
+edit(J + 'messenger/SendMessagesHelper.java',
+     ("""                        getMessagesStorage().markMessageAsSendError(newMsgObj, scheduled ? 1 : 0);
+                        newMsgObj.send_state = MessageObject.MESSAGE_SEND_STATE_SEND_ERROR;
+                        if (!scheduled && error != null && error.text != null && error.text.startsWith("ALLOW_PAYMENT_REQUIRED_")) {
+""", """                        getMessagesStorage().markMessageAsSendError(newMsgObj, scheduled ? 1 : 0);
+                        newMsgObj.send_state = MessageObject.MESSAGE_SEND_STATE_SEND_ERROR;
+                        org.telegram.quazix.QuazixUnlock.logSendError("sendMedia-A", error != null ? error.text : "null", null);
+                        if (!scheduled && error != null && error.text != null && error.text.startsWith("ALLOW_PAYMENT_REQUIRED_")) {
+"""),
+     ("""                        getMessagesStorage().markMessageAsSendError(newMsgObj, scheduled ? 1 : 0);
+                        newMsgObj.send_state = MessageObject.MESSAGE_SEND_STATE_SEND_ERROR;
+                        if (error != null && error.text != null && error.text.startsWith("ALLOW_PAYMENT_REQUIRED_")) {
+""", """                        getMessagesStorage().markMessageAsSendError(newMsgObj, scheduled ? 1 : 0);
+                        newMsgObj.send_state = MessageObject.MESSAGE_SEND_STATE_SEND_ERROR;
+                        org.telegram.quazix.QuazixUnlock.logSendError("sendMedia-B", error != null ? error.text : "null", null);
+                        if (error != null && error.text != null && error.text.startsWith("ALLOW_PAYMENT_REQUIRED_")) {
+"""))
+
 print('QUAZIX %s (build %d) on Telegram %s, Google push: %s' % (VERSION, 10000 + build, base_version, 'yes' if services else 'no'))
