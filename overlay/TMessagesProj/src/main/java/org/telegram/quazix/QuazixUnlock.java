@@ -10,15 +10,8 @@ import org.telegram.tgnet.TLRPC;
 
 /**
  * Bypasses "restrict saving content" / noforwards on channels and groups.
- *
- * Server rejects TL_messages_forwardMessages with CHAT_FORWARDS_RESTRICTED.
- * We force a re-send path (processForwardFromMyName) that uploads/sends the
- * media as a new message from the user, using the existing file reference
- * when possible (no full re-download).
- *
- * Also clears the local noforwards flag so UI and other checks do not block.
- * Every decision and every failure is logged under the tag QUAZIX_FORWARD
- * so a single failed transfer produces a clear line in logcat.
+ * Forces re-send via processForwardFromMyName instead of server forward.
+ * Logs every decision and failure under QUAZIX_FORWARD / QUAZIX_FORWARD_ERROR.
  */
 public class QuazixUnlock {
 
@@ -38,7 +31,6 @@ public class QuazixUnlock {
         try {
             long did = msg.getDialogId();
             if (!copy && did < 0) {
-                // Any channel / group / supergroup message: always re-send.
                 copy = true;
                 reason = "dialogId<0 (channel/group)";
             }
@@ -53,7 +45,6 @@ public class QuazixUnlock {
         }
 
         if (copy) {
-            // Clear local flag so remaining client checks do not block save/forward UI.
             try {
                 msg.messageOwner.noforwards = false;
             } catch (Throwable ignore) {
@@ -78,17 +69,24 @@ public class QuazixUnlock {
         return false;
     }
 
-    /** Call when a send/forward fails so the exact server error is visible in logcat. */
-    public static void logSendError(String where, String errorText, MessageObject msg) {
+    /** Log a failed send/forward. Accepts MessageObject or TLRPC.Message. */
+    public static void logSendError(String where, String errorText, Object msg) {
         StringBuilder sb = new StringBuilder();
         sb.append("QUAZIX_FORWARD_ERROR where=").append(where);
         sb.append(" error=").append(errorText != null ? errorText : "null");
-        if (msg != null) {
-            sb.append(" msgId=").append(msg.getId());
-            sb.append(" dialog=").append(msg.getDialogId());
-            if (msg.messageOwner != null && msg.messageOwner.media != null) {
-                sb.append(" media=").append(msg.messageOwner.media.getClass().getSimpleName());
+        try {
+            if (msg instanceof MessageObject) {
+                MessageObject mo = (MessageObject) msg;
+                sb.append(" msgId=").append(mo.getId());
+                sb.append(" dialog=").append(mo.getDialogId());
+            } else if (msg instanceof TLRPC.Message) {
+                TLRPC.Message m = (TLRPC.Message) msg;
+                sb.append(" msgId=").append(m.id);
+                if (m.peer_id != null) {
+                    sb.append(" peer_channel=").append(m.peer_id.channel_id);
+                }
             }
+        } catch (Throwable ignore) {
         }
         FileLog.e(sb.toString());
     }
