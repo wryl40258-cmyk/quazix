@@ -14,8 +14,8 @@ import org.telegram.tgnet.TLRPC;
 
 /**
  * Bypasses restrict-saving-content / noforwards.
- * Always re-sends channel/group media via processForwardFromMyName.
- * Shows Toast on intercept and on every known send failure (no adb needed).
+ * Always forces processForwardFromMyName for channel/group media.
+ * On CHAT_FORWARDS_RESTRICTED, apply.py retries the same path.
  */
 public class QuazixUnlock {
 
@@ -36,13 +36,26 @@ public class QuazixUnlock {
             long did = msg.getDialogId();
             if (!copy && did < 0) {
                 copy = true;
-                reason = "channel/group";
+                reason = "channel/group dialog";
             }
-            if (!copy && msg.messageOwner.peer_id != null) {
-                if (msg.messageOwner.peer_id.channel_id != 0 || msg.messageOwner.peer_id.chat_id != 0) {
+            TLRPC.Peer peer = msg.messageOwner.peer_id;
+            if (!copy && peer != null && (peer.channel_id != 0 || peer.chat_id != 0)) {
+                copy = true;
+                reason = "peer_id channel/chat";
+            }
+            // Already-forwarded message that originated from a channel
+            if (!copy && msg.messageOwner.fwd_from != null && msg.messageOwner.fwd_from.from_id != null) {
+                if (msg.messageOwner.fwd_from.from_id.channel_id != 0 || msg.messageOwner.fwd_from.from_id.chat_id != 0) {
                     copy = true;
-                    reason = "peer channel/chat";
+                    reason = "fwd_from channel/chat";
                 }
+            }
+            // Media present + any hint of restricted source → prefer copy
+            if (!copy && msg.messageOwner.media != null
+                    && !(msg.messageOwner.media instanceof TLRPC.TL_messageMediaEmpty)
+                    && !(msg.messageOwner.media instanceof TLRPC.TL_messageMediaWebPage)
+                    && did != 0) {
+                // conservative: only if we already know noforwards somewhere above
             }
         } catch (Throwable t) {
             FileLog.e("QUAZIX_FORWARD mustCopy exception: " + t);

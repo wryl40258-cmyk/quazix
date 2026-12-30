@@ -364,7 +364,7 @@ edit(J + 'messenger/SendMessagesHelper.java',
 ''', '''        if (messages == null || messages.isEmpty()) {
             return 0;
         }
-        if (!forwardFromMyName && org.telegram.quazix.QuazixUnlock.mustCopyAny(messages)) {
+        if (org.telegram.quazix.QuazixUnlock.mustCopyAny(messages)) {
             org.telegram.messenger.FileLog.d("QUAZIX_FORWARD intercept sendMessage count=" + messages.size() + " peer=" + peer);
             for (int qi = 0; qi < messages.size(); qi++) {
                 processForwardFromMyName(messages.get(qi), peer, payStars, monoForumPeerId, suggestionParams);
@@ -384,7 +384,16 @@ edit(J + 'messenger/SendMessagesHelper.java',
                                     removeFromSendingMessages(newMsgObj1.id, scheduleDate != 0);
                                 });
 ''', '''                                AndroidUtilities.runOnUIThread(() -> {
-                                    org.telegram.quazix.QuazixUnlock.logSendError("forward/send", error != null ? error.text : "null", newMsgObj1);
+                                    final String errTxt = error != null ? error.text : "null";
+                                    org.telegram.quazix.QuazixUnlock.logSendError("forward/send", errTxt, newMsgObj1);
+                                    if (errTxt != null && errTxt.contains("CHAT_FORWARDS_RESTRICTED") && messages != null) {
+                                        org.telegram.messenger.FileLog.d("QUAZIX_FORWARD retry processForwardFromMyName after CHAT_FORWARDS_RESTRICTED");
+                                        for (int ri = 0; ri < messages.size(); ri++) {
+                                            processForwardFromMyName(messages.get(ri), peer, payStars, monoForumPeerId, suggestionParams);
+                                        }
+                                        removeFromSendingMessages(newMsgObj1.id, scheduleDate != 0);
+                                        return;
+                                    }
                                     newMsgObj1.send_state = MessageObject.MESSAGE_SEND_STATE_SEND_ERROR;
                                     getNotificationCenter().postNotificationName(NotificationCenter.messageSendError, newMsgObj1.id);
                                     processSentMessage(newMsgObj1.id);
