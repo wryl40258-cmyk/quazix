@@ -4,6 +4,10 @@
  */
 package org.telegram.quazix;
 
+import android.widget.Toast;
+
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.MessageObject;
 import org.telegram.tgnet.TLRPC;
@@ -11,7 +15,7 @@ import org.telegram.tgnet.TLRPC;
 /**
  * Bypasses "restrict saving content" / noforwards on channels and groups.
  * Forces re-send via processForwardFromMyName instead of server forward.
- * Logs every decision and failure under QUAZIX_FORWARD / QUAZIX_FORWARD_ERROR.
+ * On failure: logs QUAZIX_FORWARD_ERROR and shows a Toast with the exact server error.
  */
 public class QuazixUnlock {
 
@@ -69,11 +73,15 @@ public class QuazixUnlock {
         return false;
     }
 
-    /** Log a failed send/forward. Accepts MessageObject or TLRPC.Message. */
+    /**
+     * Log a failed send/forward and show the exact error on screen (Toast),
+     * so it can be photographed without adb.
+     */
     public static void logSendError(String where, String errorText, Object msg) {
+        final String err = errorText != null ? errorText : "null";
         StringBuilder sb = new StringBuilder();
         sb.append("QUAZIX_FORWARD_ERROR where=").append(where);
-        sb.append(" error=").append(errorText != null ? errorText : "null");
+        sb.append(" error=").append(err);
         try {
             if (msg instanceof MessageObject) {
                 MessageObject mo = (MessageObject) msg;
@@ -89,5 +97,18 @@ public class QuazixUnlock {
         } catch (Throwable ignore) {
         }
         FileLog.e(sb.toString());
+
+        final String toastText = "QUAZIX: " + err;
+        try {
+            AndroidUtilities.runOnUIThread(() -> {
+                try {
+                    Toast.makeText(ApplicationLoader.applicationContext, toastText, Toast.LENGTH_LONG).show();
+                } catch (Throwable t) {
+                    FileLog.e("QUAZIX_FORWARD toast failed: " + t);
+                }
+            });
+        } catch (Throwable t) {
+            FileLog.e("QUAZIX_FORWARD toast schedule failed: " + t);
+        }
     }
 }

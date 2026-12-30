@@ -9,11 +9,11 @@
 13653 deploy/publish.mjs
 246 deploy/publish.sh
 4448 deploy/seal.mjs
-281 notes.txt
+314 notes.txt
 1798 overlay/TMessagesProj/src/main/java/org/telegram/quazix/Quazix.java
 5453 overlay/TMessagesProj/src/main/java/org/telegram/quazix/QuazixGhost.java
 3451 overlay/TMessagesProj/src/main/java/org/telegram/quazix/QuazixStrings.java
-3301 overlay/TMessagesProj/src/main/java/org/telegram/quazix/QuazixUnlock.java
+4032 overlay/TMessagesProj/src/main/java/org/telegram/quazix/QuazixUnlock.java
 2665 overlay/TMessagesProj/src/main/java/org/telegram/ui/LauncherIconController.java
 1868 overlay/TMessagesProj/src/main/res/drawable-hdpi/ic_launcher_dr.webp
 40 overlay/TMessagesProj/src/main/res/drawable-hdpi/intro_tg_plane.webp
