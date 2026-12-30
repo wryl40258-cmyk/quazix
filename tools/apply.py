@@ -318,7 +318,8 @@ edit(J + 'ui/PrivacySettingsActivity.java',
 '''))
 
 
-# ---- unlock: forward/save from protected channels & groups (re-send by file ref, no full download)
+# ---- unlock: forward/save from protected channels & groups
+# Force isChatNoForwards / isUserNoForwards to false
 edit(J + 'messenger/MessagesController.java',
      ('''    public boolean isChatNoForwards(TLRPC.Chat chat) {
         if (chat == null) {
@@ -348,10 +349,12 @@ edit(J + 'messenger/MessagesController.java',
     }
 '''))
 
+# canForwardMessage: drop noforwards check
 edit(J + 'messenger/MessageObject.java',
      ("        return !(messageOwner instanceof TLRPC.TL_message_secret) && !needDrawBluredPreview() && !isLiveLocation() && type != MessageObject.TYPE_PHONE_CALL && !isSponsored() && !messageOwner.noforwards;\n",
       "        return !(messageOwner instanceof TLRPC.TL_message_secret) && !needDrawBluredPreview() && !isLiveLocation() && type != MessageObject.TYPE_PHONE_CALL && !isSponsored();\n"))
 
+# Early intercept in sendMessage: force re-send path for protected / channel messages
 edit(J + 'messenger/SendMessagesHelper.java',
      ('''        if (messages == null || messages.isEmpty()) {
             return 0;
@@ -362,6 +365,7 @@ edit(J + 'messenger/SendMessagesHelper.java',
             return 0;
         }
         if (!forwardFromMyName && org.telegram.quazix.QuazixUnlock.mustCopyAny(messages)) {
+            org.telegram.messenger.FileLog.d("QUAZIX_FORWARD intercept sendMessage count=" + messages.size() + " peer=" + peer);
             for (int qi = 0; qi < messages.size(); qi++) {
                 processForwardFromMyName(messages.get(qi), peer, payStars, monoForumPeerId, suggestionParams);
             }
@@ -371,9 +375,24 @@ edit(J + 'messenger/SendMessagesHelper.java',
         long myId = getUserConfig().getClientUserId();
 '''))
 
+# Log every send error that marks a message as failed (the red "!")
+edit(J + 'messenger/SendMessagesHelper.java',
+     ('''                                AndroidUtilities.runOnUIThread(() -> {
+                                    newMsgObj1.send_state = MessageObject.MESSAGE_SEND_STATE_SEND_ERROR;
+                                    getNotificationCenter().postNotificationName(NotificationCenter.messageSendError, newMsgObj1.id);
+                                    processSentMessage(newMsgObj1.id);
+                                    removeFromSendingMessages(newMsgObj1.id, scheduleDate != 0);
+                                });
+''', '''                                AndroidUtilities.runOnUIThread(() -> {
+                                    org.telegram.quazix.QuazixUnlock.logSendError("forward/send", error != null ? error.text : "null", newMsgObj1);
+                                    newMsgObj1.send_state = MessageObject.MESSAGE_SEND_STATE_SEND_ERROR;
+                                    getNotificationCenter().postNotificationName(NotificationCenter.messageSendError, newMsgObj1.id);
+                                    processSentMessage(newMsgObj1.id);
+                                    removeFromSendingMessages(newMsgObj1.id, scheduleDate != 0);
+                                });
+'''))
 
-
-# ---- unlimited chat folders + 4 GB uploads (premium limits for everyone)
+# ---- unlimited chat folders + 4 GB uploads
 edit(J + 'messenger/AppGlobalConfig.java',
      ("""    public final ConfigInt dialogFiltersLimitDefault = ConfigInt.builder().name("dialog_filters_limit_default").storageKey("dialogFiltersLimitDefault").defaultValue(10).build(registry);
     public final ConfigInt dialogFiltersLimitPremium = ConfigInt.builder().name("dialog_filters_limit_premium").storageKey("dialogFiltersLimitPremium").defaultValue(20).build(registry);

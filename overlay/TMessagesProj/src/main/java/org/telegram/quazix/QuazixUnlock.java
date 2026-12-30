@@ -4,46 +4,66 @@
  */
 package org.telegram.quazix;
 
+import org.telegram.messenger.FileLog;
 import org.telegram.messenger.MessageObject;
 import org.telegram.tgnet.TLRPC;
 
 /**
- * Lets the user forward / save content from chats that set "restrict saving content".
- * Server-side forward is blocked there, so the client re-sends the same media by
- * file reference (no full re-download) via processForwardFromMyName.
+ * Bypasses "restrict saving content" / noforwards on channels and groups.
  *
- * Always prefers the copy path for any channel or group message. That avoids the
- * CHAT_FORWARDS_RESTRICTED error (failed message with "!") even when the local
- * chat object is stale or missing the noforwards flag. For unrestricted chats
- * this only drops attribution, which is intentional and safe.
+ * Server rejects TL_messages_forwardMessages with CHAT_FORWARDS_RESTRICTED.
+ * We force a re-send path (processForwardFromMyName) that uploads/sends the
+ * media as a new message from the user, using the existing file reference
+ * when possible (no full re-download).
+ *
+ * Also clears the local noforwards flag so UI and other checks do not block.
+ * Every decision and every failure is logged under the tag QUAZIX_FORWARD
+ * so a single failed transfer produces a clear line in logcat.
  */
 public class QuazixUnlock {
 
-    /** True when this message must be copied as a new message instead of forwarded. */
     public static boolean mustCopy(MessageObject msg) {
         if (msg == null || msg.messageOwner == null) {
             return false;
         }
-        // Explicit flag on the message itself.
+
+        boolean copy = false;
+        String reason = null;
+
         if (msg.messageOwner.noforwards) {
-            return true;
+            copy = true;
+            reason = "message.noforwards";
         }
+
         try {
             long did = msg.getDialogId();
-            // Any channel or group (supergroup / basic group): always re-send.
-            // Covers protected content even when chat.noforwards is not (yet) set
-            // in the local cache, and prevents the failed "!" bubble.
-            if (did < 0) {
-                return true;
+            if (!copy && did < 0) {
+                // Any channel / group / supergroup message: always re-send.
+                copy = true;
+                reason = "dialogId<0 (channel/group)";
             }
-            // Message that originated from a channel/group peer (e.g. saved or forwarded).
-            if (msg.messageOwner.peer_id != null &&
-                    (msg.messageOwner.peer_id.channel_id != 0 || msg.messageOwner.peer_id.chat_id != 0)) {
-                return true;
+            if (!copy && msg.messageOwner.peer_id != null) {
+                if (msg.messageOwner.peer_id.channel_id != 0 || msg.messageOwner.peer_id.chat_id != 0) {
+                    copy = true;
+                    reason = "peer_id channel/chat";
+                }
             }
-        } catch (Throwable ignore) {
+        } catch (Throwable t) {
+            FileLog.e("QUAZIX_FORWARD mustCopy exception: " + t);
         }
-        return false;
+
+        if (copy) {
+            // Clear local flag so remaining client checks do not block save/forward UI.
+            try {
+                msg.messageOwner.noforwards = false;
+            } catch (Throwable ignore) {
+            }
+            FileLog.d("QUAZIX_FORWARD mustCopy=true id=" + msg.getId()
+                    + " dialog=" + msg.getDialogId()
+                    + " reason=" + reason
+                    + " media=" + (msg.messageOwner.media != null ? msg.messageOwner.media.getClass().getSimpleName() : "null"));
+        }
+        return copy;
     }
 
     public static boolean mustCopyAny(java.util.ArrayList<MessageObject> messages) {
@@ -56,5 +76,20 @@ public class QuazixUnlock {
             }
         }
         return false;
+    }
+
+    /** Call when a send/forward fails so the exact server error is visible in logcat. */
+    public static void logSendError(String where, String errorText, MessageObject msg) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("QUAZIX_FORWARD_ERROR where=").append(where);
+        sb.append(" error=").append(errorText != null ? errorText : "null");
+        if (msg != null) {
+            sb.append(" msgId=").append(msg.getId());
+            sb.append(" dialog=").append(msg.getDialogId());
+            if (msg.messageOwner != null && msg.messageOwner.media != null) {
+                sb.append(" media=").append(msg.messageOwner.media.getClass().getSimpleName());
+            }
+        }
+        FileLog.e(sb.toString());
     }
 }
